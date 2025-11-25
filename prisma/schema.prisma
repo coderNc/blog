@@ -1,0 +1,158 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  email     String   @unique
+  password  String
+  avatar    String?
+  bio       String?
+  role      Role     @default(USER)
+  status    UserStatus @default(ACTIVE)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  blogs     Blog[]
+  comments  Comment[]
+  likes     Like[]
+  analytics PageView[]
+
+  @@map("users")
+}
+
+model Blog {
+  id          String      @id @default(cuid())
+  title       String
+  content     String      @db.Text
+  summary     String?
+  coverImage  String?     @map("cover_image")
+  authorId    String      @map("author_id")
+  status      BlogStatus  @default(DRAFT)
+  viewCount   Int         @default(0) @map("view_count")
+  likeCount   Int         @default(0) @map("like_count")
+  commentCount Int        @default(0) @map("comment_count")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+  publishedAt DateTime?   @map("published_at")
+
+  // Relations
+  author   User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  tags     BlogTag[]
+  comments Comment[]
+  likes    Like[]   @relation("BlogLikes")
+
+  @@map("blogs")
+}
+
+model Tag {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  color     String   @default("#3b82f6")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  blogs BlogTag[]
+
+  @@map("tags")
+}
+
+model BlogTag {
+  blogId String @map("blog_id")
+  tagId  String @map("tag_id")
+
+  // Relations
+  blog Blog @relation(fields: [blogId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([blogId, tagId])
+  @@map("blog_tags")
+}
+
+model Comment {
+  id        String         @id @default(cuid())
+  content   String         @db.Text
+  authorId  String         @map("author_id")
+  blogId    String         @map("blog_id")
+  parentId  String?        @map("parent_id")
+  likeCount Int            @default(0) @map("like_count")
+  status    CommentStatus  @default(NORMAL)
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  // Relations
+  author User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  blog   Blog      @relation(fields: [blogId], references: [id], onDelete: Cascade)
+  parent Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
+  likes  Like[]    @relation("CommentLikes")
+
+  @@map("comments")
+}
+
+model Like {
+  id         String     @id @default(cuid())
+  userId     String     @map("user_id")
+  targetId   String     @map("target_id")
+  targetType LikeType   @map("target_type")
+  createdAt  DateTime   @default(now()) @map("created_at")
+
+  // Relations
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  blog    Blog?    @relation("BlogLikes", fields: [targetId], references: [id], onDelete: Cascade, map: "likes_blog_fkey")
+  comment Comment? @relation("CommentLikes", fields: [targetId], references: [id], onDelete: Cascade, map: "likes_comment_fkey")
+
+  @@unique([userId, targetId, targetType])
+  @@map("likes")
+}
+
+model PageView {
+  id        String   @id @default(cuid())
+  pageUrl   String   @map("page_url")
+  userId    String?  @map("user_id")
+  ipAddress String   @map("ip_address")
+  userAgent String   @map("user_agent")
+  referrer  String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("page_views")
+}
+
+// Enums
+enum Role {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  BANNED
+}
+
+enum BlogStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum CommentStatus {
+  NORMAL
+  DELETED
+}
+
+enum LikeType {
+  BLOG
+  COMMENT
+}
